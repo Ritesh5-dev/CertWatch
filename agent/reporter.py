@@ -6,7 +6,7 @@ import json
 import logging
 import urllib.request
 import urllib.error
-from datetime import datetime
+from datetime import datetime, timezone
 
 from probe import ProbeResult
 
@@ -25,7 +25,7 @@ def push(result: ProbeResult, api_url: str, agent_id: str, api_key: str) -> bool
         "days_remaining": result.days_remaining,
         "status": result.status,
         "error": result.error,
-        "checked_at": datetime.utcnow().isoformat() + "Z",
+        "checked_at": datetime.now(timezone.utc).isoformat().replace('+00:00', 'Z'),
     }
 
     data = json.dumps(payload).encode("utf-8")
@@ -45,7 +45,8 @@ def push(result: ProbeResult, api_url: str, agent_id: str, api_key: str) -> bool
             logger.info("reported %s → %s (%s)", result.domain, result.status, resp.status)
             return True
     except urllib.error.HTTPError as e:
-        logger.error("API error %s for %s: %s", e.code, result.domain, e.read())
+        error_msg = e.read().decode('utf-8', errors='ignore') if e.fp else str(e)
+        logger.error("API error %s for %s: %s", e.code, result.domain, error_msg)
     except urllib.error.URLError as e:
         logger.error("Cannot reach API: %s", e.reason)
     except Exception as e:

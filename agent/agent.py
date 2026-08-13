@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import os
+import sys
 import time
 
 import yaml
@@ -19,8 +20,23 @@ logger = logging.getLogger("agent")
 
 
 def load_config(path: str = "config.yaml") -> dict:
+    """Load and validate configuration file."""
+    if not os.path.exists(path):
+        raise FileNotFoundError(f"Config file not found: {path}")
+    
     with open(path) as f:
-        return yaml.safe_load(f)
+        config = yaml.safe_load(f)
+    
+    # Validate required keys
+    required_keys = ["agent_id", "api_url", "api_key", "domains"]
+    missing_keys = [k for k in required_keys if k not in config]
+    if missing_keys:
+        raise ValueError(f"Missing required config keys: {', '.join(missing_keys)}")
+    
+    if not isinstance(config["domains"], list) or len(config["domains"]) == 0:
+        raise ValueError("'domains' must be a non-empty list")
+    
+    return config
 
 
 def run_once(config: dict) -> None:
